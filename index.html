@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Bầu Trời Bí Mật — Nơi những tâm sự hóa thành vì sao</title>
+  <meta name="description" content="Thả một bí mật, điều ước hoặc tâm sự ẩn danh lên bầu trời đêm và chạm vào các vì sao để lắng nghe câu chuyện của người lạ." />
+  <meta name="theme-color" content="#050714" />
+
+  <!-- Google Fonts: Be Vietnam Pro + Lora (supports Vietnamese beautifully) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Interactive 3D Night Sky Canvas -->
+  <canvas id="sky-canvas" aria-label="Bầu trời đêm 3D đầy sao"></canvas>
+
+  <!-- 3D Star Hover Tooltip (Desktop) -->
+  <div id="star-tooltip" class="star-tooltip hidden" aria-hidden="true"></div>
+
+  <!-- Subtle vignette overlay for depth -->
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Top HUD -->
+  <header class="top-hud">
+    <div class="brand-group">
+      <div class="brand-title">
+        <span class="sparkle-icon" aria-hidden="true">✦</span>
+        <span>Bầu Trời Bí Mật</span>
+      </div>
+      <div class="star-counter" id="star-counter">
+        <span class="pulse-dot"></span>
+        <span>Đang có <strong id="star-count-num">0</strong> bí mật tỏa sáng</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <!-- Mood Filter Pills (compact toggle) -->
+      <button id="btn-sound" class="icon-btn glass" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh chữa lành">
+        <svg id="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <svg id="icon-sound-on" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Subtle Mood Filter Bar -->
+  <nav class="mood-filter-bar" aria-label="Lọc sao theo cảm xúc">
+    <button class="filter-chip active" data-mood="all">Tất cả</button>
+    <button class="filter-chip" data-mood="hope"><span class="dot hope"></span>Hy vọng</button>
+    <button class="filter-chip" data-mood="sad"><span class="dot sad"></span>Tâm sự</button>
+    <button class="filter-chip" data-mood="love"><span class="dot love"></span>Crush</button>
+    <button class="filter-chip" data-mood="secret"><span class="dot secret"></span>Bí mật</button>
+  </nav>
+
+  <!-- Onboarding Hint (fades out after first interaction) -->
+  <div id="sky-hint" class="sky-hint">
+    Vuốt xoay 360° • Cuộn hoặc chụm 2 ngón để zoom • Chạm sao sáng để đọc
+  </div>
+
+  <!-- Bottom Action Dock -->
+  <footer class="bottom-dock">
+    <button id="btn-random" class="btn-secondary glass" title="Bay tới một bí mật ngẫu nhiên">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"></path>
+      </svg>
+      <span>Ngẫu nhiên</span>
+    </button>
+
+    <button id="btn-compose" class="btn-primary">
+      <span class="btn-glow" aria-hidden="true"></span>
+      <span class="btn-label">✦ Thả một bí mật</span>
+    </button>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Modal 1: Read Secret Star -->
+  <div id="modal-read" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="read-mood-label">
+    <div class="modal-card glass read-card">
+      <button class="modal-close" id="close-read" aria-label="Đóng">✕</button>
+
+      <div class="read-header">
+        <span id="read-star-orb" class="star-orb"></span>
+        <span id="read-mood-label" class="mood-badge">Tâm sự</span>
+      </div>
+
+      <blockquote id="read-message" class="secret-text"></blockquote>
+
+      <div class="read-meta">
+        <span id="read-author" class="author-name">Người lạ #102</span>
+        <span class="meta-sep">•</span>
+        <span id="read-time" class="time-label">Vừa xong</span>
+      </div>
+
+      <div class="read-actions">
+        <button id="btn-hug" class="action-pill hug-btn">
+          <span class="hug-emoji">🫂</span>
+          <span class="hug-text">Gửi một cái ôm</span>
+          <span id="hug-count" class="hug-count">0</span>
+        </button>
+
+        <button id="btn-story" class="action-pill story-btn" title="Tải ảnh tỷ lệ 9:16 để đăng Story">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Ảnh Story</span>
+        </button>
+      </div>
+
+      <!-- Lời nhắn nhủ / Động viên (Comments) -->
+      <section class="comments-section" aria-label="Lời nhắn nhủ động viên">
+        <div class="comments-header">
+          <span class="comments-title">✦ Lời nhắn nhủ</span>
+          <span id="comments-count" class="comments-count">0</span>
+        </div>
+
+        <div id="comments-list" class="comments-list"></div>
+
+        <form id="comment-form" class="comment-form" novalidate>
+          <input
+            type="text"
+            id="input-comment-author"
+            class="comment-author-input"
+            maxlength="28"
+            placeholder="Bút danh (tùy chọn)"
+          />
+          <div class="comment-input-row">
+            <input
+              type="text"
+              id="input-comment-text"
+              class="comment-text-input"
+              maxlength="180"
+              placeholder="Gửi lời động viên ẩn danh..."
+              required
+            />
+            <button type="submit" id="btn-send-comment" class="btn-send-comment" aria-label="Gửi lời nhắn" title="Gửi lời nhắn">
+              ✦
+            </button>
+          </div>
+          <span id="comment-error" class="form-error"></span>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal 2: Compose / Release New Star -->
+  <div id="modal-compose" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="compose-title">
+    <div class="modal-card glass compose-card">
+      <button class="modal-close" id="close-compose" aria-label="Đóng">✕</button>
+
+      <h2 id="compose-title" class="compose-heading">Thả một vì sao lên bầu trời</h2>
+      <p class="compose-sub">Những điều bạn chưa từng dám nói, hãy gửi lại cho màn đêm.</p>
+
+      <form id="compose-form" novalidate>
+        <div class="form-group">
+          <label class="field-label">Màu cảm xúc của bạn</label>
+          <div class="mood-picker" id="mood-picker">
+            <button type="button" class="mood-option selected" data-mood="hope">
+              <span class="dot hope"></span>
+              <span>Hy vọng</span>
+            </button>
+            <button type="button" class="mood-option" data-mood="sad">
+              <span class="dot sad"></span>
+              <span>Tâm sự</span>
+            </button>
+            <button type="button" class="mood-option" data-mood="love">
+              <span class="dot love"></span>
+              <span>Crush</span>
+            </button>
+            <button type="button" class="mood-option" data-mood="secret">
+              <span class="dot secret"></span>
+              <span>Bí mật</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="input-message" class="field-label">Lời nhắn gửi bầu trời</label>
+          <textarea
+            id="input-message"
+            rows="4"
+            maxlength="250"
+            placeholder="Viết điều ước, nỗi lòng hoặc bí mật của bạn..."
+            required
+          ></textarea>
+          <div class="input-footer">
+            <span id="form-error" class="form-error"></span>
+            <span class="char-counter"><span id="char-count">0</span>/250</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="input-author" class="field-label">Bút danh ẩn danh <span class="optional">(không bắt buộc)</span></label>
+          <input
+            type="text"
+            id="input-author"
+            maxlength="28"
+            placeholder="VD: Kẻ mộng mơ, Người lạ tháng 12..."
+          />
+        </div>
+
+        <button type="submit" class="btn-submit" id="btn-submit-star">
+          <span>✦ Gửi lên bầu trời</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Three.js (3D WebGL Sky) & Supabase JS (Global Realtime Sync) -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- App Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/sky.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
